@@ -8,18 +8,7 @@ description: >-
 
 An EIP-7702 set-code transaction points an EOA at a contract. Calls to that EOA run the contract's code in the EOA's context. This enables single-signature wallets, spending limits, session keys, batched approvals, and no separate smart-account deployment.
 
-### Support status
-
-{% hint style="warning" %}
-**Mainnet does not support EIP-7702 transactions yet.** The protocol upgrade that enables them has not run. Mainnet returns `-32603 EIP-7702 transactions are not supported` on `eth_call`, `eth_estimateGas` and `eth_fillTransaction`, and `transaction type not supported` on `eth_sendRawTransaction`. The code that enables them exists in a build ADI deployed, not in any public upstream tag.
-{% endhint %}
-
-Status measured 2026-11-26.
-
-| Network     | Chain ID | RPC                                       | `web3_clientVersion` | EIP-7702 status                                                                     |
-| ----------- | -------- | ----------------------------------------- | -------------------- | ----------------------------------------------------------------------------------- |
-| ADI Mainnet | `36900`  | `https://rpc.adifoundation.ai`            | `zksync-os/v0.21.1`  | Not enabled. Type `0x4` transactions and `authorizationList` requests are rejected. |
-| ADI Testnet | `99999`  | `https://rpc.ab.testnet.adifoundation.ai` | `zksync-os/v0.24.2`  | Enabled. Type `0x4` transactions mine and delegation applies.                       |
+<table data-header-hidden><thead><tr><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody><tr><td>Network</td><td>Chain ID</td><td>RPC</td><td><code>web3_clientVersion</code></td><td>EIP-7702 status</td></tr><tr><td>ADI Mainnet</td><td><code>36900</code></td><td><code>https://rpc.adifoundation.ai</code></td><td><code>zksync-os/v0.21.1</code></td><td rowspan="2">Enabled. Type <code>0x4</code> transactions mine and delegation applies.</td></tr><tr><td>ADI Testnet</td><td><code>99999</code></td><td><code>https://rpc.ab.testnet.adifoundation.ai</code></td><td><code>zksync-os/v0.24.2</code></td></tr></tbody></table>
 
 ### How a delegation looks on chain
 

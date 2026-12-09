@@ -24,7 +24,7 @@ What it **does** do for transactions:
 ### Requirements
 
 * Docker with the `docker compose` plugin.
-* An archive-capable Ethereum L1 RPC endpoint. The node reads L1 logs and upgrade history, and from `v0.24.2` it also scans `eth_getLogs` from L1 block 0 on every start, so a pruned endpoint fails.
+* An archive-capable Ethereum L1 RPC endpoint. The node reads L1 logs and upgrade history, and from `v0.24.2` it also scans `eth_getLogs` on every start, so a pruned endpoint fails. The scan starts at L1 block 0, and from `v0.24.6-b5` at the L1 block of the MessageRoot deployment.
 * Disk space for `<chain>_data` (RocksDB state and the local replay WAL).
 
 ### Network selection
@@ -152,7 +152,7 @@ Judge sync by `eth_blockNumber` against the reference RPC, never by L1 watcher l
 ### Common issues
 
 * **Pruned L1 RPC**: the node panics at startup with `state at block is pruned`. Use an archive endpoint.
-* **`eth_getLogs` refused on startup**: from `v0.24.2` the interop-roots watcher reads L1 logs from block 0 in ranges of 1,000 blocks with no pause. Free or heavily rate-limited endpoints fail this. Set `l1_watcher_max_blocks_to_process` to use smaller ranges, at the cost of more calls.
+* **`eth_getLogs` refused on startup**: from `v0.24.2` the interop-roots watcher reads L1 logs in ranges of 1,000 blocks with no pause, from block 0 (from the MessageRoot deployment block on `v0.24.6-b5`). Free or heavily rate-limited endpoints fail this. Set `l1_watcher_max_blocks_to_process` to use smaller ranges, at the cost of more calls.
 * **Permissions**: the host data directory must be writable. The script's `ensure_container_dir` sets permissive modes for you.
 * **Behind on replay**: keep waiting. Compare `eth_blockNumber` with the reference RPC and check that the number is still moving.
 * **Container name**: `adi_<network>_external_node`, or `${CONTAINER_PREFIX}_external_node` if you set `CONTAINER_PREFIX`.
@@ -211,7 +211,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 A published tag newer than your running image means an upgrade exists. Images are often published before the setup repo pins them, and `latest` must never be used for an external node.
 
-The main node's `web3_clientVersion` and the external node's image tag are numbered on different tracks: at the time of writing, mainnet answers `zksync-os/v0.21.1` while the external node image is `v0.24.2-b7`. Compare `major.minor.patch` only and trust the repository pin for what the external node should actually run.
+The main node's `web3_clientVersion` and the external node's image tag are numbered on different tracks: at the time of writing, mainnet answers `zksync-os/v0.24.6` while the external node image is `v0.24.6-b5`. Compare `major.minor.patch` only and trust the repository pin for what the external node should actually run.
 
 #### Read the release before you pull
 

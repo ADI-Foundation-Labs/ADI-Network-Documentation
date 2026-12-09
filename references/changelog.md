@@ -36,26 +36,61 @@ docker ps --format '{{.Names}}\t{{.Image}}' | grep external_node
 
 Read the working-tree compose file *and* `origin/main`: they differ whenever the checkout is behind, and a stale checkout reports an old version as if it were current. Never run an external node on the `latest` tag.
 
-The main node's `web3_clientVersion` is a live signal that the cluster moved, but it is numbered on a different track from the external node image. At the time of writing, mainnet answers `zksync-os/v0.21.1` while the external node image is `v0.24.2-b7`. Compare `major.minor.patch` only, and trust the repository pin for what the external node should run.
+The main node's `web3_clientVersion` is a live signal that the cluster moved, but it is numbered on a different track from the external node image. At the time of writing, mainnet answers `zksync-os/v0.24.6` while the external node image is `v0.24.6-b5`. Compare `major.minor.patch` only, and trust the repository pin for what the external node should run.
 
 To perform the upgrade, use the version's guide under `upgrades/` in the setup repository and the [Run Your Own Node](../how-to-start/run-your-own-node.md) procedure. Confirm the main node has moved first unless the guide says the external node may go early, keep the same `EXTERNAL_NETWORK_SECRET_KEY`, and verify sync afterwards.
 
 ### Deployed versions
 
-Authoritative as of 2026-11-26. Protocol versions were read from `protocolVersion()` on each network's Chain Type Manager; client versions from `web3_clientVersion`; external node versions from the setup repository pins.
+Authoritative as of 2026-12-09. Protocol versions were read from `protocolVersion()` on each network's Chain Type Manager; client versions from `web3_clientVersion`; external node versions from the setup repository pins.
 
 | Component      | Mainnet version | Testnet version |
 | -------------- | --------------- | --------------- |
-| Protocol       | `v0.30.2`       | `v0.31.2`       |
-| Sequencer      | `v0.21.1-b4`    | `v0.24.2-b7`    |
-| External nodes | `v0.24.2-b7`    | `v0.24.2-b7`    |
-| `web3_clientVersion` | `zksync-os/v0.21.1` | `zksync-os/v0.24.2` |
+| Protocol       | `v0.31.2`       | `v0.31.2`       |
+| Sequencer      | `v0.24.6-b5`    | `v0.24.6-b5`    |
+| External nodes | `v0.24.6-b5`    | `v0.24.6-b5`    |
+| `web3_clientVersion` | `zksync-os/v0.24.6` | `zksync-os/v0.24.6` |
 
 ### Release notes
 
+## v0.24.6-b5
+
+_2026-12-09 - latest_
+
+Sequencer and external node version on testnet and mainnet, superseding `v0.24.2-b7`. This entry lists the ADI and upstream changes across the `v0.24.2` -> `v0.24.6` line that affect external node operators and RPC users.
+
+You can upgrade in any order. A `v0.24.6-b5` external node follows a `v0.24.2-b7` main node, and a `v0.24.2-b7` external node follows a `v0.24.6-b5` main node. The database stays as it is and no config change is necessary: change the image tag and restart the node.
+
+**Breaking changes**
+
+* **rpc** - the Otterscan `ots_*` namespace is removed. Calls to `ots_*` methods fail with "method not found". One unbounded `ots_searchTransactions*` request could stop the node.
+* **rpc** - custom JavaScript tracers in `debug_trace*` run on the QuickJS-ng engine instead of Boa. Built-in tracers such as `callTracer` do not change.
+  * The time limit (`rpc_js_tracer_timeout`, default 10 s) and the heap limit (`rpc_js_tracer_max_memory`, default 512 MiB) stay. A new stack limit (`rpc_js_tracer_max_stack`, default 1 MiB) stops deep recursion.
+  * At most `rpc_js_tracer_max_concurrent_runs` (default 4) JavaScript tracers run at the same time. Other requests fail until a run ends. Set it to `0` to turn off JavaScript tracers.
+  * A tracer that goes over a limit gets an error, and the node keeps running.
+
+**Features**
+
+* **rpc** - `rpc_js_tracer_enabled` (default `true`) turns off custom JavaScript tracers. When it is `false`, `debug_trace*` rejects a JavaScript tracer as "not supported", and built-in tracers still work.
+
+**Fixes**
+
+* **rpc** - a crafted JavaScript tracer can no longer stop the node. Two memory-safety bugs in QuickJS-ng (a `WeakMap` with symbol values, and `FinalizationRegistry.unregister`) aborted the process. The image bundles a QuickJS-ng build with both fixes.
+* **rpc** - an external node reads the `pending` nonce (`eth_getTransactionCount` with the `pending` tag) from the main node, so the nonce includes the transactions that wait in the main node mempool. If the main node does not answer in `rpc_pending_nonce_timeout` (default 1 s), the local mempool answers.
+* **rpc** - `eth_getFilterChanges` on a log filter returns the logs of all blocks since the last poll. Before, a filter without block numbers returned only the logs of the newest block.
+* **rpc** - when an external node cannot reach the main node, the error to the caller no longer shows the main node URL. An error from the main node itself goes to the caller unchanged.
+* **rpc** - `eth_simulateV1` runs on the blocking thread pool and has a gas limit for each request.
+* **network** - the node resolves the boot node DNS names again every `network_boot_nodes_resolution_interval` (default 30 s). An external node now follows a main node that starts again with a new IP. Before, it could wait up to one hour for new blocks.
+* **network** - a failed connection no longer bans a peer permanently, and trusted peers are not counted against the peer limit.
+* **l1-watcher** - the interop-roots watcher starts its `eth_getLogs` scan at the L1 block of the MessageRoot deployment, not at block 0. This removes most of the L1 calls on each start.
+
+**Images**
+
+* `harbor.sde.adifoundation.ai/adi-public/chain/server:v0.24.6-b5` (`linux/amd64`, `linux/arm64`)
+
 ## [v0.24.2-b7](https://github.com/ADI-Foundation-Labs/ADI-Stack-EN-Setup-script/blob/main/upgrades/v0.20.12_to_v0.24.2.md)
 
-_2026-10-21 - latest_
+_2026-10-21_
 
 External node version on testnet and mainnet, superseding `v0.21.1-b4` and `v0.20.12-b1`, the previous default of the EN setup script. The sequencer stays on `v0.21.1-b4` until the main-node upgrade. This entry lists the ADI and upstream changes across the `v0.21` -> `v0.24` line that affect external node operators.
 

@@ -8,7 +8,7 @@ description: >-
 
 An EIP-7702 set-code transaction points an EOA at a contract. Calls to that EOA run the contract's code in the EOA's context. This enables single-signature wallets, spending limits, session keys, batched approvals, and no separate smart-account deployment.
 
-<table data-header-hidden><thead><tr><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody><tr><td>Network</td><td>Chain ID</td><td>RPC</td><td><code>web3_clientVersion</code></td><td>EIP-7702 status</td></tr><tr><td>ADI Mainnet</td><td><code>36900</code></td><td><code>https://rpc.adifoundation.ai</code></td><td><code>zksync-os/v0.21.1</code></td><td rowspan="2">Enabled. Type <code>0x4</code> transactions mine and delegation applies.</td></tr><tr><td>ADI Testnet</td><td><code>99999</code></td><td><code>https://rpc.ab.testnet.adifoundation.ai</code></td><td><code>zksync-os/v0.24.2</code></td></tr></tbody></table>
+<table data-header-hidden><thead><tr><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody><tr><td>Network</td><td>Chain ID</td><td>RPC</td><td><code>web3_clientVersion</code></td><td>EIP-7702 status</td></tr><tr><td>ADI Mainnet</td><td><code>36900</code></td><td><code>https://rpc.adifoundation.ai</code></td><td><code>zksync-os/v0.24.6</code></td><td rowspan="2">Enabled. Type <code>0x4</code> transactions mine and delegation applies.</td></tr><tr><td>ADI Testnet</td><td><code>99999</code></td><td><code>https://rpc.ab.testnet.adifoundation.ai</code></td><td><code>zksync-os/v0.24.6</code></td></tr></tbody></table>
 
 ### How a delegation looks on chain
 

@@ -23,11 +23,11 @@ The native path for depositing ADI — the chain's base token.
 | 1    | User         | `approve(spender, amount)`                                    | ADI ERC20 (L1)         | Authorize the bridge to spend your ADI                                                                       |
 | 2    | User         | `requestL2TransactionDirect(request)`                         | Bridgehub              | Initiate the deposit. `msg.value` must be 0 (ADI is ERC20, not ETH)                                          |
 | 3    | Bridgehub    | `bridgehubDepositBaseToken(chainId, assetId, caller, amount)` | L1 Asset Router        | Routes the base token deposit                                                                                |
-| 4    | Asset Router | `bridgeBurn(chainId, msgValue, assetId, caller, data)`        | L1 Native Token Vault  | Locks ADI via `safeTransferFrom()`. Updates `chainBalance` accounting                                        |
+| 4    | Asset Router | `bridgeBurn(chainId, msgValue, assetId, caller, data)`        | L1 Native Token Vault  | Locks ADI via `safeTransferFrom()`. Calls the L1 Asset Tracker to increase the chain balance                 |
 | 5    | Bridgehub    | `bridgehubRequestL2Transaction(request)`                      | Mailbox                | Creates the L2 priority transaction. Validates `mintValue >= baseCost + l2Value`. Emits `NewPriorityRequest` |
-| 6    | Bootloader   | `mint(account, amount)`                                       | L2 Base Token (0x800A) | Mints native ADI balance on L2. Only callable by the bootloader                                              |
+| 6    | Bootloader   | _L1→L2 transaction processing_                                | Base Token Holder (0x10011) | Moves the deposited ADI from the Base Token Holder to the L2 accounts. No new ADI is minted                  |
 
-**Key parameter**: `mintValue` — the total amount of ADI to mint on L2. Must cover both L2 gas costs (`baseCost`) and the deposit value (`l2Value`).
+**Key parameter**: `mintValue` — the total amount of ADI that the deposit gives on L2. Must cover both L2 gas costs (`baseCost`) and the deposit value (`l2Value`).
 
 #### ERC20 Token Deposit
 
@@ -45,7 +45,7 @@ Uses the **Two Bridges** pattern — one bridge handles ADI for L2 gas, the othe
 | 8    | Bootloader   | `finalizeDeposit(chainId, assetId, data)`        | L2 Asset Router (0x10003)       | Receives the deposit on L2                                                                              |
 | 9    | Asset Router | `bridgeMint(chainId, assetId, data)`             | L2 Native Token Vault (0x10004) | If first time: deploys `BridgedStandardERC20` via CREATE2. Then mints tokens to recipient               |
 
-After the Mailbox creates the L2 transaction, the L1 Asset Router records the deposit via `bridgehubConfirmL2Transaction()`, storing `depositHappened[chainId][canonicalTxHash] = txDataHash`.
+After the Mailbox creates the L2 transaction, the Bridgehub calls `bridgehubConfirmL2Transaction()` on the L1 Asset Router. The L1 Asset Router forwards the call to the L1 Nullifier, which stores `depositHappened[chainId][canonicalTxHash] = txDataHash`.
 
 {% hint style="info" %}
 The bridge UI defaults to showing the settlement layer's base token, which is ADI on ADI deployments. To bridge custom ERC20 tokens through the UI, add them to the bridge `config.js` `tokens` array. For direct integrations, call `requestL2TransactionTwoBridges`.
@@ -57,12 +57,12 @@ The bridge UI defaults to showing the settlement layer's base token, which is AD
 
 | Step | Called By     | Method                                    | Contract               | Description                                                                               |
 | ---- | ------------- | ----------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
-| 1    | User          | `withdraw(l1Receiver)`                    | L2 Base Token (0x800A) | Payable — send ADI as `msg.value`. Burns the ADI on L2                                    |
+| 1    | User          | `withdraw(l1Receiver)`                    | L2 Base Token (0x800A) | Payable — send ADI as `msg.value`. Sends the ADI to the Base Token Holder (0x10011)       |
 | 2    | L2 Base Token | `sendToL1(message)`                       | L1 Messenger (0x8008)  | Records 56-byte withdrawal message. Creates L2→L1 log with `sender=0x8008`, `key=0x800A`  |
-| —    | ADI Server    | _Batch processing_                        | Executor               | Commit → Prove → Execute batch on L1                                                      |
+| —    | ADI Server    | _Batch processing_                        | Committer, Executor    | Commit → Prove → Execute batch on L1                                                      |
 | 3    | User          | `finalizeDeposit(params)`                 | L1 Nullifier           | Verifies Merkle proof. Sets `isWithdrawalFinalized = true`. Parses the withdrawal message |
 | 4    | Nullifier     | `finalizeDeposit(chainId, assetId, data)` | L1 Asset Router        | Routes to Token Vault                                                                     |
-| 5    | Asset Router  | `bridgeMint(chainId, assetId, data)`      | L1 Native Token Vault  | Decreases `chainBalance`. Calls `safeTransfer()` to send ADI ERC20 to the L1 receiver     |
+| 5    | Asset Router  | `bridgeMint(chainId, assetId, data)`      | L1 Native Token Vault  | Decreases the chain balance in the L1 Asset Tracker. Sends ADI ERC20 to the L1 receiver   |
 
 **Withdrawal message format** (56 bytes, `abi.encodePacked`):
 
@@ -81,10 +81,10 @@ The bridge UI defaults to showing the settlement layer's base token, which is AD
 | 1    | User         | `withdraw(assetId, assetData)`                         | L2 Asset Router (0x10003)       | `assetData = encode(amount, l1Receiver, l2TokenAddress)`                                                  |
 | 2    | Asset Router | `bridgeBurn(chainId, msgValue, assetId, caller, data)` | L2 Native Token Vault (0x10004) | Calls `BridgedStandardERC20.bridgeBurn()` to destroy tokens. Encodes `bridgeMintData` with token metadata |
 | 3    | Asset Router | `sendToL1(message)`                                    | L1 Messenger (0x8008)           | Records L2→L1 message with `key = L2AssetRouter address`                                                  |
-| —    | ADI Server   | _Batch processing_                                     | Executor                        | Commit → Prove → Execute batch on L1                                                                      |
+| —    | ADI Server   | _Batch processing_                                     | Committer, Executor             | Commit → Prove → Execute batch on L1                                                                      |
 | 4    | User         | `finalizeDeposit(params)`                              | L1 Nullifier                    | Verifies proof. Parses the Asset Router message format. `l2Sender` = L2 Asset Router (0x10003)            |
 | 5    | Nullifier    | `finalizeDeposit(chainId, assetId, data)`              | L1 Asset Router                 | Routes to Token Vault                                                                                     |
-| 6    | Asset Router | `bridgeMint(chainId, assetId, data)`                   | L1 Native Token Vault           | Decreases `chainBalance`. Calls `safeTransfer()` to send ERC20 to the L1 receiver                         |
+| 6    | Asset Router | `bridgeMint(chainId, assetId, data)`                   | L1 Native Token Vault           | Decreases the chain balance in the L1 Asset Tracker. Sends ERC20 to the L1 receiver via `safeTransfer()`  |
 
 **Note on L2-native tokens**: If the token is native to L2, the user must approve `L2NativeTokenVault (0x10004)` to pull tokens (because NTV uses `safeTransferFrom` rather than burn).
 
@@ -103,28 +103,35 @@ graph TB
         BH[Bridgehub]
         subgraph Diamond["Diamond Proxy"]
             MB[Mailbox]
+            CM[Committer]
             EX[Executor]
         end
         AR1[L1 Asset Router]
         NTV1[L1 Token Vault]
+        AT1[L1 Asset Tracker]
         NUL[L1 Nullifier]
+        MR1[L1 Message Root]
     end
 
     subgraph L2["ADI Chain L2"]
         BT["Base Token (0x800A)"]
+        BTH["Base Token Holder (0x10011)"]
         AR2["Asset Router (0x10003)"]
         NTV2["Token Vault (0x10004)"]
         MSNG["L1 Messenger (0x8008)"]
         BSE[BridgedStandardERC20]
     end
 
-    BH --> AR1 --> NTV1
+    BH --> AR1 --> NTV1 --> AT1
     BH --> MB
     NUL --> AR1
+    NUL --> MR1
     MB -. "priority tx" .-> AR2 --> NTV2 --> BSE
+    MB -. "ADI deposit" .-> BTH
+    BT --> BTH
     BT --> MSNG
     AR2 --> MSNG
-    EX -. "batch data" .-> NUL
+    EX -. "batch root" .-> MR1
 ```
 
 ### L1 Contracts
@@ -158,11 +165,22 @@ Custodies all locked tokens and enforces strict accounting:
 
 | Function                                               | Access            | Purpose                                                                                                             |
 | ------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `bridgeBurn(chainId, msgValue, assetId, caller, data)` | Asset Router only | Locks tokens via `safeTransferFrom()`. Increments `chainBalance[chainId][assetId]`. Returns `bridgeMintData` for L2 |
-| `bridgeMint(chainId, assetId, data)`                   | Asset Router only | Releases tokens via `safeTransfer()`. Decrements `chainBalance`. Validates sufficient chain balance                 |
-| `ensureTokenIsRegistered(token)`                       | Public            | Auto-registers unknown tokens. Computes assetId and stores mappings                                                 |
+| `bridgeBurn(chainId, msgValue, assetId, caller, data)` | Asset Router only | Locks tokens via `safeTransferFrom()`. Increases the chain balance in the L1 Asset Tracker. Returns `bridgeMintData` for L2 |
+| `bridgeMint(chainId, assetId, data)`                   | Asset Router only | Releases tokens via `safeTransfer()`. Decreases the chain balance in the L1 Asset Tracker. Reverts if the chain balance is too low |
+| `ensureTokenIsRegistered(token)`                       | Public            | Auto-registers unknown tokens. Computes assetId, stores mappings, and registers the token in the L1 Asset Tracker   |
 
-The `chainBalance` mapping is the core security invariant: **withdrawals from chain X can never exceed deposits to chain X**, enforced per-asset.
+The chain balance in the L1 Asset Tracker is the core security invariant: **withdrawals from chain X can never exceed deposits to chain X**, enforced per-asset.
+
+#### L1 Asset Tracker
+
+New in v0.31.2. Keeps the balance of each asset on each chain:
+
+| Function                                                                  | Access                  | Purpose                                                                                                      |
+| ------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `handleChainBalanceIncreaseOnL1(chainId, assetId, amount, originChainId)` | Native Token Vault only | Increases the chain balance on deposit. Reverts with `AssetIdNotRegistered` if the asset is not registered   |
+| `handleChainBalanceDecreaseOnL1(chainId, assetId, amount)`                | Native Token Vault only | Decreases the chain balance on withdrawal. Reverts with `InsufficientChainBalance` if the balance is too low |
+| `registerLegacyToken(assetId)`                                            | Public                  | Registers a token bridged before v0.31.2. Moves its balances from the L1 Native Token Vault                  |
+| `chainBalance(chainId, assetId)`                                          | View                    | Returns the balance of an asset on a chain                                                                   |
 
 #### L1 Nullifier
 
@@ -189,28 +207,37 @@ Handles L1↔L2 message passing:
 | Function                                                | Purpose                                                                                                                       |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `bridgehubRequestL2Transaction(request)`                | Creates L2 priority transaction. Validates `mintValue >= baseCost + l2Value`. Derives L2 gas price with ADI/ETH exchange rate |
-| `proveL2MessageInclusion(batch, index, message, proof)` | Verifies L2→L1 message Merkle proof against stored `l2LogsRootHashes[batchNumber]`                                            |
+| `proveL2MessageInclusion(batch, index, message, proof)` | Verifies L2→L1 message Merkle proof against the batch root in the L1 Message Root                                             |
 
-#### Executor (Diamond Facet)
+#### Committer and Executor (Diamond Facets)
 
-Processes the batch lifecycle on L1:
+Process the batch lifecycle on L1. Since v0.31.2, the Committer facet commits batches. The Executor facet proves and executes them:
 
-| Function                       | Purpose                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `commitBatchesSharedBridge()`  | Posts batch data to L1. Validates L2 system logs, DA proof                                              |
-| `proveBatchesSharedBridge()`   | Verifies ZK proof via on-chain verifier contract                                                        |
-| `executeBatchesSharedBridge()` | Finalizes batch. Stores `l2LogsRootHashes` for Merkle proof verification. Processes priority operations |
+| Function                       | Facet     | Purpose                                                                                                                  |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `commitBatchesSharedBridge()`  | Committer | Posts batch data to L1. Validates L2 system logs, DA proof                                                               |
+| `proveBatchesSharedBridge()`   | Executor  | Verifies ZK proof via on-chain verifier contract                                                                         |
+| `executeBatchesSharedBridge()` | Executor  | Finalizes batch. Stores `l2LogsRootHashes` and adds the batch root to the L1 Message Root. Processes priority operations |
 
 ### L2 Contracts
 
 #### L2 Base Token (0x800A)
 
-The native ADI system contract:
+The native ADI system contract. Since v0.31.2, it is a Solidity system contract without a `mint` function:
 
-| Function                                  | Purpose                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `withdraw(address _l1Receiver) payable`   | Burns `msg.value` of ADI. Creates 56-byte withdrawal message via L1 Messenger. Emits `Withdrawal` |
-| `mint(address _account, uint256 _amount)` | Called only by bootloader during deposits. Increases native balance                               |
+| Function                                                                  | Purpose                                                                                                                    |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `withdraw(address _l1Receiver) payable`                                   | Sends `msg.value` of ADI to the Base Token Holder. Creates 56-byte withdrawal message via L1 Messenger. Emits `Withdrawal` |
+| `withdrawWithMessage(address _l1Receiver, bytes _additionalData) payable` | Same as `withdraw`. Adds `_additionalData` to the L1 message. Emits `WithdrawalWithMessage`                                |
+| `totalSupply()`                                                           | Returns the L2 ADI supply: the pre-v0.31.2 supply plus the ADI that left the Base Token Holder                             |
+
+#### Base Token Holder (0x10011)
+
+New in v0.31.2. Holds the ADI reserve of the chain. ADI moves in and out of the holder. L2 does not mint or burn ADI:
+
+* **Deposits** — the bootloader moves the deposited ADI from the holder to the L2 accounts.
+* **Withdrawals** — the L2 Base Token sends `msg.value` to the holder with `burnAndStartBridging(toChainId)`.
+* **Start balance** — 2^127 − 1 ADI, set at the upgrade. The L2 ADI supply is the pre-v0.31.2 supply plus the ADI that left the holder.
 
 #### L2 Asset Router (0x10003)
 
@@ -329,16 +356,21 @@ Where `L2_NATIVE_TOKEN_VAULT_ADDRESS` = `0x10004` is used as the asset deploymen
 
 ### Chain Balance Tracking
 
-The L1 Native Token Vault maintains strict per-chain, per-token accounting:
+Since v0.31.2, the **L1 Asset Tracker** keeps the per-chain, per-token accounting. When a token is registered, the tracker takes its balances from the L1 Native Token Vault:
 
 ```solidity
-mapping(uint256 chainId => mapping(bytes32 assetId => uint256)) public chainBalance;
+mapping(uint256 chainId => mapping(bytes32 assetId => uint256 balance)) public chainBalance;
 ```
 
 * Incremented on deposit (tokens locked on source chain)
 * Decremented on withdrawal finalization (tokens released on destination)
 * Prevents cross-chain theft: one ZK chain can't drain another's deposits
-* Skipped when token originates from that chain (`_hasInfiniteBalance`)
+* The origin chain of a token starts with the maximum balance (`type(uint256).max` minus the amount bridged out). This replaces the old `_hasInfiniteBalance` rule
+* Deposits and withdrawals of a token that is not registered in the tracker revert with `AssetIdNotRegistered`. A new token is registered when the Native Token Vault registers it. A token bridged before v0.31.2 is registered with `registerLegacyToken(assetId)`, which anyone can call
+
+{% hint style="info" %}
+The ADI bridge supports ADI only. ADI is registered in the L1 Asset Tracker on mainnet and testnet.
+{% endhint %}
 
 ***
 
@@ -377,9 +409,9 @@ graph TD
 | Event                               | Emitted By                      | Watcher                 | What It Does                                                                                                                                                                               |
 | ----------------------------------- | ------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `NewPriorityRequest`                | Mailbox facet of Diamond Proxy  | **L1 Tx Watcher**       | Detects L1→L2 deposit transactions. Parses the priority operation and forwards it to the sequencer for inclusion in the next L2 block. Tracks `next_l1_priority_id` to prevent duplicates. |
-| `BlockCommit`                       | Executor facet of Diamond Proxy | **Commit Watcher**      | Detects when a batch is committed to L1. Updates `last_committed_batch` and `last_committed_block` in the finality tracker.                                                                |
+| `BlockCommit`                       | Committer facet of Diamond Proxy | **Commit Watcher**      | Detects when a batch is committed to L1. Updates `last_committed_batch` and `last_committed_block` in the finality tracker.                                                                |
 | `BlockExecution`                    | Executor facet of Diamond Proxy | **Execute Watcher**     | Detects when a batch is fully executed (ZK-proven and finalized) on L1. Updates `last_executed_batch`. After this event, withdrawals in that batch become claimable.                       |
-| `ReportCommittedBatchRangeZKsyncOS` | Executor facet of Diamond Proxy | **Batch Range Watcher** | Provides metadata about committed batch ranges. Used for batch replay and synchronization.                                                                                                 |
+| `ReportCommittedBatchRangeZKsyncOS` | Committer facet of Diamond Proxy | **Batch Range Watcher** | Provides metadata about committed batch ranges. Used for batch replay and synchronization.                                                                                                 |
 
 ***
 
@@ -391,9 +423,9 @@ The canonical bridge provides the following security properties:
 
 **Double-claim prevention** — The nullifier pattern ensures each withdrawal can be claimed exactly once. The `isWithdrawalFinalized[chainId][batchNumber][messageIndex]` mapping is irreversible.
 
-**1:1 asset backing** — The `chainBalance` accounting in the L1 Native Token Vault guarantees that tokens released on L1 never exceed tokens deposited from L1. This is enforced at the contract level per-chain and per-asset.
+**1:1 asset backing** — The `chainBalance` accounting in the L1 Asset Tracker guarantees that tokens released on L1 never exceed tokens deposited from L1. This is enforced at the contract level per-chain and per-asset.
 
-**Address aliasing** — L1 contract addresses are aliased on L2 (offset by `0x1111...1111`) to prevent impersonation attacks where an L1 contract could forge L2 messages.
+**Address aliasing** — L1 contract addresses are aliased on L2 (offset by `0x1111...1111`) to prevent impersonation attacks where an L1 contract could forge L2 messages. An L1 sender that is an EIP-7702 account is not aliased.
 
 **Access control** — Every sensitive function is protected by strict modifiers: `onlyBridgehub`, `onlyNullifier`, `onlyAssetRouter`, `onlyCallFromBootloader`. No external actor can directly mint, burn, or release tokens.
 

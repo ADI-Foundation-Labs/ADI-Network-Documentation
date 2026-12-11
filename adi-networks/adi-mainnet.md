@@ -24,9 +24,9 @@ To manually add ADI Network Mainnet as a custom network in your wallet, follow t
 **Building an L3 on ADI?** Send us the IP addresses of your sequencer and prover, and we will whitelist them for full-speed RPC access. See [L3 Chains](../adi-network-components/l3-chains/overview.md).
 {% endhint %}
 
-#### Bridging ADI and ETH
+#### Bridging ADI
 
-You can use the [Bridge](https://bridge.adifoundation.ai/) to bridge ADI and ETH to mainnet.
+You can use the [Bridge](https://bridge.adifoundation.ai/) to bridge ADI to mainnet. The bridge supports ADI only.
 
 ### Important notes
 

@@ -52,7 +52,7 @@ The rollup-specific methods.
 | Method                            | What it returns                                                                                     |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `zks_getBridgehubContract`        | Address of the L1 Bridgehub contract.                                                               |
-| `zks_getBytecodeSupplierContract` | Address of the bytecode supplier contract.                                                          |
+| `zks_getBytecodeSupplierContract` | Address of the bytecode supplier contract from the chain genesis. For the current address, see [Network Contracts](../../how-to-start/network-contracts.md). |
 | `zks_getL2ToL1LogProof`           | Merkle proof for an L2->L1 log, by tx hash and log index. `null` until the batch is executed on L1. |
 | `zks_getGenesis`                  | The chain's genesis input.                                                                          |
 | `zks_getBlockMetadataByNumber`    | Extended metadata for an L2 block.                                                                  |

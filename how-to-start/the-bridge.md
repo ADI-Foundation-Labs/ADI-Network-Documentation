@@ -15,7 +15,7 @@ The bridge serves two primary purposes:
 
 To drive the canonical bridge programmatically, use the [ADI Chain MCP Server](../core-components/ai-agent-infrastructure/tools-for-agents/adi-chain-mcp-server.md).
 
-The bridge supports:
+The Bridge app supports **ADI only**. At the contract level, the canonical bridge supports:
 
 * **Native ADI deposits** — the chain's base gas token
 * **ERC20 token deposits** — any standard ERC20
@@ -69,19 +69,22 @@ graph LR
 
 ### Core Contracts
 
-| Contract                  | Layer | Address                 | Role                                                                         |
-| ------------------------- | ----- | ----------------------- | ---------------------------------------------------------------------------- |
-| **Bridgehub**             | L1    | Deployed per ecosystem  | Central registry and routing for all L2 chains. Entry point for deposits     |
-| **L1 Asset Router**       | L1    | Deployed per ecosystem  | Routes asset operations (lock/unlock) to appropriate asset handlers          |
-| **L1 Native Token Vault** | L1    | Deployed per ecosystem  | Holds locked L1 tokens. Deploys bridged token contracts for L2-native tokens |
-| **L1 Nullifier**          | L1    | Deployed per ecosystem  | Verifies Merkle proofs and prevents double-claiming of withdrawals           |
-| **Mailbox**               | L1    | Per-chain Diamond Proxy | Serializes L1→L2 transactions and manages the priority queue                 |
-| **Executor**              | L1    | Per-chain Diamond Proxy | Handles batch commit, prove, and execute lifecycle                           |
-| **L2 Asset Router**       | L2    | `0x0000...00010003`     | Routes deposits to NTV on L2. Entry point for ERC20 withdrawals              |
-| **L2 Native Token Vault** | L2    | `0x0000...00010004`     | Mints/burns bridged tokens. Deploys new token contracts on first bridge      |
-| **L1 Messenger**          | L2    | `0x0000...00008008`     | System contract that sends L2→L1 messages (included in batch proofs)         |
-| **L2 Base Token**         | L2    | `0x0000...0000800A`     | System contract representing the chain's base token (ADI)                    |
-| **Contract Deployer**     | L2    | `0x0000...00008006`     | System contract for deterministic CREATE2 deployments on L2                  |
+| Contract                   | Layer | Address                                      | Role                                                                                         |
+| -------------------------- | ----- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Bridgehub**              | L1    | Deployed per ecosystem                       | Central registry and routing for all L2 chains. Entry point for deposits                     |
+| **L1 Asset Router**        | L1    | Deployed per ecosystem                       | Routes asset operations (lock/unlock) to appropriate asset handlers                          |
+| **L1 Native Token Vault**  | L1    | Deployed per ecosystem                       | Holds locked L1 tokens. Deploys bridged token contracts for L2-native tokens                 |
+| **L1 Asset Tracker**       | L1    | Deployed per ecosystem                       | Tracks the balance of each token on each chain. New in v0.31.2                               |
+| **L1 Nullifier**           | L1    | Deployed per ecosystem                       | Verifies Merkle proofs and prevents double-claiming of withdrawals                           |
+| **Mailbox**                | L1    | Per-chain Diamond Proxy                      | Serializes L1→L2 transactions and manages the priority queue                                 |
+| **Committer**              | L1    | Per-chain Diamond Proxy                      | Commits batches. New in v0.31.2                                                              |
+| **Executor**               | L1    | Per-chain Diamond Proxy                      | Proves and executes batches                                                                  |
+| **L2 Asset Router**        | L2    | `0x0000...00010003`                          | Routes deposits to NTV on L2. Entry point for ERC20 withdrawals                              |
+| **L2 Native Token Vault**  | L2    | `0x0000...00010004`                          | Mints/burns bridged tokens. Deploys new token contracts on first bridge                      |
+| **L1 Messenger**           | L2    | `0x0000...00008008`                          | System contract that sends L2→L1 messages (included in batch proofs)                         |
+| **L2 Base Token**          | L2    | `0x0000...0000800A`                          | System contract representing the chain's base token (ADI)                                    |
+| **Base Token Holder**      | L2    | `0x0000...00010011`                          | Holds the ADI reserve. Deposits take ADI from it. Withdrawals send ADI to it. New in v0.31.2 |
+| **Deterministic Deployer** | L2    | `0x4e59b44847b379578588920cA78FbF26c0B4956C` | Standard CREATE2 deployer for deterministic deployments on L2                                |
 
 ***
 
@@ -117,13 +120,13 @@ sequenceDiagram
 
 **Step 2 — Initiate the Deposit** You submit your deposit through the **Bridgehub** — the central entry point that coordinates all cross-chain transactions. The Bridgehub validates your request and routes it to the appropriate bridge contracts.
 
-**Step 3 — Tokens Are Locked** The **L1 Asset Router** directs your tokens to the **L1 Native Token Vault**, where they are securely locked. A strict accounting system tracks every token locked per chain, ensuring 1:1 backing at all times.
+**Step 3 — Tokens Are Locked** The **L1 Asset Router** directs your tokens to the **L1 Native Token Vault**, where they are securely locked. The **L1 Asset Tracker** tracks every token locked per chain, ensuring 1:1 backing at all times.
 
 **Step 4 — Priority Transaction Created** The **Mailbox** contract registers your deposit as a priority transaction — an L1→L2 message that the sequencer _must_ process. This emits a `NewPriorityRequest` event on Ethereum.
 
 **Step 5 — L2 Execution** The ADI sequencer detects the event, includes it in the next L2 block, and executes it:
 
-* For **ADI deposits**: the bootloader mints native ADI balance to your L2 address
+* For **ADI deposits**: the bootloader moves ADI from the **Base Token Holder** (`0x0000...00010011`) to your L2 address. No new ADI is minted
 * For **ERC20 deposits**: the L2 Asset Router calls the L2 Native Token Vault, which mints a bridged token representation on L2. If this is the first time a token is being bridged, a new ERC20 contract is automatically deployed on L2 (see [First-Time Token Bridging](../adi-network-components/canonical-bridge.md#first-time-token-bridging)).
 
 **Step 6 — Complete** Your tokens are now available on ADI Chain. The entire process takes roughly 15 seconds.
@@ -136,7 +139,7 @@ The bridge uses different entry points depending on the token being deposited:
 | -------------------- | ------------------------------------------ | ---------------------------------------------------- |
 | **Use case**         | ADI base token deposits                    | ERC20 token deposits                                 |
 | **Why**              | Only one token operation needed (lock ADI) | Two token operations: lock ADI for gas + lock ERC20  |
-| **L2 sender**        | `msg.sender` (user, aliased if contract)   | `secondBridgeAddress` (L1 Asset Router)              |
+| **L2 sender**        | `msg.sender` (aliased if a contract, not if an EIP-7702 account) | `secondBridgeAddress` (L1 Asset Router)              |
 | **L2 target**        | Caller-specified                           | Set by second bridge (L2 Asset Router)               |
 | **L2 calldata**      | Caller-specified                           | Generated by second bridge (`finalizeDeposit`)       |
 | **Deposit tracking** | None                                       | `depositHappened` stored for failed deposit recovery |
@@ -155,7 +158,7 @@ sequenceDiagram
     actor User
     participant L2 as L2 Contracts
     participant Server as ADI Server
-    participant L1 as L1 Executor
+    participant L1 as L1 Committer + Executor
     participant NUL as Nullifier
     participant NTV as Token Vault
 
@@ -182,7 +185,7 @@ You submit a withdrawal transaction on ADI Chain:
 * For **ADI**: call `withdraw()` on the L2 Base Token contract, sending your ADI as `msg.value`
 * For **ERC20 tokens**: call `withdraw()` on the L2 Asset Router with the token's asset ID
 
-Your tokens are burned on L2, and the **L1 Messenger** system contract records a withdrawal message. This message is cryptographically committed into a Merkle tree that will later be verified on Ethereum.
+On L2, your ADI moves to the **Base Token Holder** and ERC20 tokens are burned. The **L1 Messenger** system contract records a withdrawal message. This message is cryptographically committed into a Merkle tree that will later be verified on Ethereum.
 
 ### Phase 2 — Batch Processing & Proving
 
@@ -199,8 +202,8 @@ Once the batch is finalized, you can claim your tokens:
 
 1. The portal fetches a **Merkle proof** for your specific withdrawal
 2. You submit a claim transaction to the **L1 Nullifier** contract
-3. The Nullifier verifies your Merkle proof against the on-chain root
-4. If valid, it marks the withdrawal as finalized (preventing double-claims) and routes the tokens through the **L1 Asset Router** to the **Token Vault**, which releases your tokens
+3. The Nullifier verifies your Merkle proof against the batch root in the **L1 Message Root**
+4. If valid, it marks the withdrawal as finalized (preventing double-claims) and routes the tokens through the **L1 Asset Router** to the **Token Vault**, which releases your tokens. The **L1 Asset Tracker** decreases the chain balance by the same amount
 
 ### Why Withdrawals Take Longer Than Deposits
 
@@ -249,13 +252,13 @@ Each step in this waterfall is irreversible and verifiable on-chain:
 
 | Phase       | Function                       | What Happens                                                                                                                                       | State After               | Avg. Gas  |
 | ----------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- |
-| **Commit**  | `commitBatchesSharedBridge()`  | Batch data posted to L1. L2 system logs validated (timestamps, priority ops hash, L2→L1 message root). DA proof checked.                           | `totalBatchesCommitted++` | \~136,000 |
-| **Prove**   | `proveBatchesSharedBridge()`   | ZK proof verified on-chain. Proof covers state transition from previous batch commitment to current.                                               | `totalBatchesVerified++`  | \~494,000 |
-| **Execute** | `executeBatchesSharedBridge()` | Batch finalized. L2→L1 logs root stored in `l2LogsRootHashes[batchNumber]`. Priority operations marked as processed. Withdrawals become claimable. | `totalBatchesExecuted++`  | \~117,000 |
+| **Commit**  | `commitBatchesSharedBridge()`  | Batch data posted to L1. L2 system logs validated (timestamps, priority ops hash, L2→L1 message root). DA proof checked.                           | `totalBatchesCommitted++` | \~145,000 |
+| **Prove**   | `proveBatchesSharedBridge()`   | ZK proof verified on-chain. Proof covers state transition from previous batch commitment to current.                                               | `totalBatchesVerified++`  | \~497,000 |
+| **Execute** | `executeBatchesSharedBridge()` | Batch finalized. L2→L1 logs root stored in `l2LogsRootHashes[batchNumber]`. Priority operations marked as processed. Withdrawals become claimable. | `totalBatchesExecuted++`  | \~177,000 |
 
-Gas figures are measured against the L1 settlement layer; the same call pattern applies at any settlement boundary, so the magnitudes are broadly representative.
+Gas figures are averages of 10 calls on ADI mainnet after the v0.31.2 upgrade (December 2026). The same call pattern applies at any settlement boundary, so the magnitudes are broadly representative.
 
-Withdrawals cannot be claimed until the batch completes all three phases. Attempting to claim before execution reverts with `LocalRootIsZero` (batch not yet executed) or returns a null proof (batch not yet committed).
+Withdrawals cannot be claimed until the batch completes all three phases. Attempting to claim before execution reverts with `InvalidProof()` (the L1 Message Root has no root for the batch yet) or returns a null proof (batch not yet committed).
 
 ***
 

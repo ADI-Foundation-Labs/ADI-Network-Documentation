@@ -8,11 +8,17 @@ description: Mainnet core, bridge, and infrastructure contract addresses.
 
 ### Tokens
 
-<table><thead><tr><th width="359.5859375">Contract</th><th>Address</th></tr></thead><tbody><tr><td>DDSC</td><td><code>0x1211f0cfe66739433c1330e21f4951B80E813479</code></td></tr><tr><td>USDC</td><td><code>0x9cb8142aEBBcdc60AF7c97Af897A67A8f3CA71C2</code></td></tr><tr><td>WADI</td><td><code>0xBa7A1DA3d3C9F9bE5A1A56d25014932C9166D09C</code></td></tr></tbody></table>
+<table><thead><tr><th width="359.5859375">Contract</th><th>Address</th></tr></thead><tbody><tr><td>DDSC</td><td><code>0x1211f0cfe66739433c1330e21f4951B80E813479</code></td></tr><tr><td>USDC.e</td><td><code>0x9cb8142aEBBcdc60AF7c97Af897A67A8f3CA71C2</code></td></tr><tr><td>WADI</td><td><code>0xBa7A1DA3d3C9F9bE5A1A56d25014932C9166D09C</code></td></tr></tbody></table>
 
 ### Infrastructure
 
-<table data-header-hidden><thead><tr><th width="360.13671875">Contract</th><th>Address</th></tr></thead><tbody><tr><td>Permit2</td><td><code>0x000000000022D473030F116dDEE9F6B43aC78BA3</code></td></tr><tr><td>EntryPoint v0.7</td><td><code>0x0000000071727De22E5E9d8BAf0edAc6f37da032</code></td></tr></tbody></table>
+<table data-header-hidden><thead><tr><th width="360.13671875">Contract</th><th>Address</th></tr></thead><tbody><tr><td>Permit2</td><td><code>0x000000000022D473030F116dDEE9F6B43aC78BA3</code></td></tr><tr><td>EntryPoint v0.7</td><td><code>0x0000000071727De22E5E9d8BAf0edAc6f37da032</code></td></tr><tr><td>Deterministic Deployer (CREATE2)</td><td><code>0x4e59b44847b379578588920cA78FbF26c0B4956C</code></td></tr></tbody></table>
+
+### System contracts
+
+The L2 system contracts have the same addresses on mainnet and testnet.
+
+<table><thead><tr><th width="360.13671875">Contract</th><th>Address</th></tr></thead><tbody><tr><td>L1 Messenger</td><td><code>0x0000000000000000000000000000000000008008</code></td></tr><tr><td>L2 Base Token</td><td><code>0x000000000000000000000000000000000000800A</code></td></tr><tr><td>L2 Bridgehub</td><td><code>0x0000000000000000000000000000000000010002</code></td></tr><tr><td>L2 Asset Router</td><td><code>0x0000000000000000000000000000000000010003</code></td></tr><tr><td>L2 Native Token Vault</td><td><code>0x0000000000000000000000000000000000010004</code></td></tr><tr><td>L2 Message Root</td><td><code>0x0000000000000000000000000000000000010005</code></td></tr><tr><td>L2 Asset Tracker</td><td><code>0x000000000000000000000000000000000001000f</code></td></tr><tr><td>Base Token Holder</td><td><code>0x0000000000000000000000000000000000010011</code></td></tr></tbody></table>
 
 ## L1 contracts (Ethereum mainnet)
 
@@ -28,9 +34,9 @@ description: Mainnet core, bridge, and infrastructure contract addresses.
 
 #### Bridge Contracts
 
-<table><thead><tr><th width="359.96875">Component</th><th>Address</th></tr></thead><tbody><tr><td>ERC20 Bridge L1</td><td><code>0x0057Ec1859EF305AA91bc6C3Efc53eb9BE9d1Aa1</code></td></tr><tr><td>L1 Asset Router</td><td><code>0xf25227EFAD2046d19777A4CA540b5C016Df7fe7A</code></td></tr><tr><td>L1 Nullifier</td><td><code>0x5E5a72077dFB354Dfe61200b8f31fa491F9B9Cea</code></td></tr></tbody></table>
+<table><thead><tr><th width="359.96875">Component</th><th>Address</th></tr></thead><tbody><tr><td>ERC20 Bridge L1</td><td><code>0x0057Ec1859EF305AA91bc6C3Efc53eb9BE9d1Aa1</code></td></tr><tr><td>L1 Asset Router</td><td><code>0xf25227EFAD2046d19777A4CA540b5C016Df7fe7A</code></td></tr><tr><td>L1 Nullifier</td><td><code>0x5E5a72077dFB354Dfe61200b8f31fa491F9B9Cea</code></td></tr><tr><td>L1 Asset Tracker</td><td><code>0x30772842503C6aBE16A25C80659D7F43A53a5e9c</code></td></tr></tbody></table>
 
 #### System Infrastructure
 
-<table><thead><tr><th width="360.0078125">Component</th><th>Address</th></tr></thead><tbody><tr><td>Bridgehub Proxy</td><td><code>0x7a38c18a229Ef8a0AE7104Ba272A46280f2d59Cb</code></td></tr><tr><td>Message Root Proxy</td><td><code>0x783e8Cb57366888F84d815fd53c3aeE99b2d6d37</code></td></tr><tr><td>Chain Type Manager Proxy</td><td><code>0x08A1D2962fC29AA46e869A1E7561112cc1026EfA</code></td></tr><tr><td>Native Token Vault</td><td><code>0x0A0F8912162Ff83A036883dbaDA42efF647a3065</code></td></tr><tr><td>Bytecode Supplier</td><td><code>0x31926DDa7084130eB9A3f06a8AdC74516F954e49</code></td></tr><tr><td>Server Notifier</td><td><code>0xd477bd7f14F9A26ebd51827EFB1d40a41f71b70C</code></td></tr></tbody></table>
+<table><thead><tr><th width="360.0078125">Component</th><th>Address</th></tr></thead><tbody><tr><td>Bridgehub Proxy</td><td><code>0x7a38c18a229Ef8a0AE7104Ba272A46280f2d59Cb</code></td></tr><tr><td>Message Root Proxy</td><td><code>0x783e8Cb57366888F84d815fd53c3aeE99b2d6d37</code></td></tr><tr><td>Chain Type Manager Proxy</td><td><code>0x08A1D2962fC29AA46e869A1E7561112cc1026EfA</code></td></tr><tr><td>Native Token Vault</td><td><code>0x0A0F8912162Ff83A036883dbaDA42efF647a3065</code></td></tr><tr><td>Bytecode Supplier</td><td><code>0x31926DDa7084130eB9A3f06a8AdC74516F954e49</code></td></tr><tr><td>Server Notifier</td><td><code>0xd477bd7f14F9A26ebd51827EFB1d40a41f71b70C</code></td></tr><tr><td>Chain Asset Handler</td><td><code>0x924E0145347243a94C5C69e372Ca52c77f8e6CF1</code></td></tr><tr><td>Chain Registration Sender</td><td><code>0x513182dEA2E2cC9F9d42B023c3c26f792C22861d</code></td></tr><tr><td>CTM Deployment Tracker</td><td><code>0xaCD4a320f8a45abE71756B85DF519201d041EA5f</code></td></tr></tbody></table>
 

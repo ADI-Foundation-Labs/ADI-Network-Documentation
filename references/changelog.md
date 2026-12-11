@@ -51,6 +51,24 @@ Authoritative as of 2026-12-09. Protocol versions were read from `protocolVersio
 | External nodes | `v0.24.6-b5`    | `v0.24.6-b5`    |
 | `web3_clientVersion` | `zksync-os/v0.24.6` | `zksync-os/v0.24.6` |
 
+### Protocol upgrades
+
+#### v0.31.2
+
+| Network | Upgrade time (UTC)  | First v0.31.2 L2 block |
+| ------- | ------------------- | ---------------------- |
+| Testnet | 2026-11-06 17:15:33 | 1,260,835              |
+| Mainnet | 2026-12-03 15:29:00 | 2,147,191              |
+
+Changes for users and integrators:
+
+* **Bridge** - the new L1 Asset Tracker keeps the per-chain token balances. `chainBalance` on the L1 Native Token Vault is deprecated: for a registered token, such as ADI, it returns 0. A deposit or a withdrawal of a token that is not registered in the tracker reverts with `AssetIdNotRegistered`. The ADI bridge supports ADI only.
+* **Base token** - L2 does not mint or burn ADI. Deposits move ADI out of the Base Token Holder (`0x10011`), and withdrawals move ADI into it. `totalSupply()` on `0x800A` returns the L2 ADI supply. `withdraw(address)` and the withdrawal message format do not change.
+* **System contracts** - the L1 Messenger (`0x8008`), the L2 Base Token (`0x800A`), and the System Context (`0x800B`) are Solidity contracts. New system contracts include the L2 Asset Tracker (`0x1000F`) and the Base Token Holder (`0x10011`).
+* **L1 contracts** - a new Committer facet commits batches. The Executor facet proves and executes them. For the new addresses, see [Mainnet Network Contracts](../how-to-start/network-contracts.md) and [Testnet Network Contracts](../how-to-start/testnet-network-contracts.md).
+* **Withdrawal claims** - the L1 Nullifier checks proofs through the L1 Message Root. A claim before batch execution reverts with `InvalidProof()`.
+* **Address aliasing** - an L1 sender that is an EIP-7702 account is not aliased on L2.
+
 ### Release notes
 
 ## v0.24.6-b5

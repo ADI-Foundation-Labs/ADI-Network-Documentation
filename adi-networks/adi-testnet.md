@@ -36,9 +36,9 @@ Pearl’s faucet does not replace the official ADI Testnet faucet. Use the offic
 Third-party faucets are independently operated. They may have their own eligibility, onboarding, rate-limit, and availability requirements.
 {% endhint %}
 
-#### Bridging testnet ADI and ETH
+#### Bridging testnet ADI
 
-You can use the [The Bridge](https://bridge.ab.testnet.adifoundation.ai/) to bridge testnet ADI and ETH over to the testnet.
+You can use [The Bridge](https://bridge.ab.testnet.adifoundation.ai/) to bridge testnet ADI to the testnet. The bridge supports ADI only.
 
 ### Important notes
 
